@@ -1,6 +1,6 @@
 import asyncio
 
-from fastapi import FastAPI
+from fastapi import FastAPI, status
 from contextlib import asynccontextmanager
 import firebase_admin
 import uvicorn
@@ -105,7 +105,7 @@ app.add_middleware(CORSMiddleware,
     allow_headers=["*"],)
 
 
-@app.route("/health", methods=["GET", "HEAD"], status_code=200)
+@app.head("/health",status_code=status.HTTP_200_OK)
 def healthy():
     return {"status": "ok", "message": "Server is healthy and running."}
 
