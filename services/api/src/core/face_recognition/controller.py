@@ -171,7 +171,7 @@ async def call_face_embedding_service(paths, space_id, email,rabbitmq_client):
 
 
 
-    job_ids = await push_job(paths=paths, space_id=space_id, rabbitmq_client=rabbitmq_client, email=email)
+    job_ids = await push_job(paths=paths, space_id=space_id, rabbitmq_connection=rabbitmq_client, email=email)
 
 
     return {

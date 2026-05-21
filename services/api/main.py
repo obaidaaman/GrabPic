@@ -101,7 +101,7 @@ app.include_router(auth_router)
 app.include_router(file_router)
 app.add_middleware(CORSMiddleware,
     allow_origins= origins,
-    allow_methods=["*"],     # Allow all HTTP methods (GET, POST, etc.)
+    allow_methods=["*"],     
     allow_headers=["*"],)
 
 
