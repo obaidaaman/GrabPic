@@ -1,11 +1,15 @@
 import aio_pika
 import json
 import os
+import ssl
+import certifi
 from dotenv import load_dotenv
 
 load_dotenv()
 
-async def create_rabbitmq_connection():
+async def create_rabbitmq_connection(ssl_context: ssl.SSLContext = None):
+    if ssl_context is None:
+        ssl_context = ssl.create_default_context(cafile=certifi.where())
     connection = await aio_pika.connect_robust(os.getenv("RABBIT_URI"))
     return connection
 

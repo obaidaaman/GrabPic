@@ -1,5 +1,6 @@
 import asyncio
-
+import ssl
+import certifi
 from fastapi import FastAPI, status
 from contextlib import asynccontextmanager
 import firebase_admin
@@ -10,7 +11,7 @@ from src.core.auth.router import auth_router
 from src.core.face_recognition.router import file_router    
 from firebase_admin import storage, credentials
 from qdrant_client import QdrantClient
-from qdrant_client.models import VectorParams, Distance
+from qdrant_client.models import VectorParams, Distance, PayloadSchemaType
 import os
 from dotenv import load_dotenv
 from src.utils.db import get_db
@@ -36,6 +37,7 @@ async def lifespan(app : FastAPI):
         # cred = os.getenv("GOOGLE_APPLICATION_CREDENTIALS")
         # if not cred:
         #     raise ValueError("GOOGLE_APPLICATION_CREDENTIALS environment variable is not set.")
+        ssl_context = ssl.create_default_context(cafile=certifi.where())
         cred_dict= {
            "type": os.getenv("FirebaseType"),
            "project_id": os.getenv("project_id"),
@@ -71,15 +73,16 @@ async def lifespan(app : FastAPI):
         app.state.rabbitmq = rabbitmq_connection
         app.state.storage_bucket = storage.bucket()
         app.state.http_client = httpx.AsyncClient()
-        rabbitmq = await aio_pika.connect_robust(os.getenv("RABBIT_URI"))
-        app.state.rabbitmq = rabbitmq
+        
+        
         # app.state.redis_conn = Redis(url=os.getenv("UPSTASH_REDIS_URL"), token=os.getenv("UPSTASH_REDIS_TOKEN"))
         
         try:
             qdrant_client.create_payload_index(
             collection_name="faces_collection",
             field_name="space_id",
-            field_schema={"type": "keyword"}
+            field_schema=PayloadSchemaType.KEYWORD,
+            wait = True
         )
         except Exception:
             pass

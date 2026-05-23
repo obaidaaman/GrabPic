@@ -62,7 +62,17 @@ load_dotenv()
 
 
 # New code structure for handling batches of images 
+import ssl
+import certifi
+import pika
 
+ssl_context = ssl.create_default_context(
+    cafile=certifi.where()
+)
+
+params = pika.URLParameters(os.getenv("RABBIT_URI"))
+
+params.ssl_options = pika.SSLOptions(ssl_context)
 MAX_RETRIES = 3
 RETRY_DELAY_MS = 10000
 
@@ -98,17 +108,20 @@ def callback(ch, method, properties, body):
     try:
         data = json.loads(body.decode())
         print(f"[x] Received job {data.get('job_id')} (attempt {retry_count + 1})")
+        target_url = os.getenv("MODEL_MICRO_SERVICE_URL_FACE")
+        print(f"DEBUG: Actually sending request to -> {target_url}")
 
         response = http_client.post(
-            os.getenv("MODEL_MICRO_SERVICE_URL_FACE"),
+            target_url,
             json={
                 "storage_paths": data["payload"]["storage_paths"],
                 "space_id": data["payload"]["space_id"]
             },
             timeout=httpx.Timeout(120.0, connect=10.0)
         )
+        print("Performing action")
 
-        if response.status_code == 200:
+        if response.status_code == 200 or response.status_code == 201:
             ch.basic_ack(delivery_tag=method.delivery_tag)
             print(f"[✓] Job {data.get('job_id')} done.")
         else:
@@ -147,8 +160,9 @@ def declare_queues(channel):
 
 
 while True:
+    
     try:
-        connection = pika.BlockingConnection(pika.URLParameters(os.getenv("RABBIT_URI")))
+        connection = pika.BlockingConnection(params)
         channel = connection.channel()
         declare_queues(channel)
         channel.basic_qos(prefetch_count=1)
