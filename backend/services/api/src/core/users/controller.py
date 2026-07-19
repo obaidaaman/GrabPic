@@ -1,10 +1,10 @@
 from datetime import timedelta
-from src.models.models import CreateSpaceModel
+from backend.services.api.src.models.models import CreateSpaceModel
 from google.cloud import firestore
 from fastapi import HTTPException, status
 from pwdlib import PasswordHash
 from dotenv import load_dotenv
-from src.core.users.dtos import SpaceResponseSchema, ImagesResponseSchema
+from backend.services.api.src.core.users.dtos import SpaceResponseSchema, ImagesResponseSchema
 from datetime import datetime, timezone
 from google.cloud.firestore_v1.base_query import FieldFilter
 
