@@ -11,5 +11,5 @@ python-multipart>=0.0.22
 qdrant-client>=1.17.0
 python-dotenv==1.2.1
 firebase-admin>=7.1.0
-redis==7.2.1
+redis==5.2.1
 rq==2.7.0

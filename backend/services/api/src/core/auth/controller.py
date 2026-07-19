@@ -1,4 +1,4 @@
-from src.core.auth.dtos import AuthResponseModel
+from backend.services.api.src.core.auth.dtos import AuthResponseModel
 from firebase_admin import firestore
 from datetime import datetime, timezone, timedelta
 from fastapi import HTTPException, status, Request

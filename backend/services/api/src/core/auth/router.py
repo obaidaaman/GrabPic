@@ -1,6 +1,6 @@
 from fastapi import APIRouter, status, Request, File, UploadFile
-from src.core.auth import controller
-from src.core.auth.dtos import AuthResponseModel
+from backend.services.api.src.core.auth import controller
+from backend.services.api.src.core.auth.dtos import AuthResponseModel
 
 
 auth_router = APIRouter(prefix="/auth", tags=["Auth"])

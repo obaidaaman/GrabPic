@@ -1,9 +1,9 @@
 from fastapi import  APIRouter,status, Request, Depends
 from typing import List
 from .controller import  get_signed_urls,call_face_embedding_service
-from src.models.models import UploadRequestModel, FaceEmbeddingRequestModel
-from src.core.users.controller import verify_space_acess
-from src.core.auth.controller import is_authenticated
+from backend.services.api.src.models.models import UploadRequestModel, FaceEmbeddingRequestModel
+from backend.services.api.src.core.users.controller import verify_space_acess
+from backend.services.api.src.core.auth.controller import is_authenticated
 
 file_router = APIRouter(prefix="/files", tags=["Files"])
 

@@ -2,9 +2,8 @@ from datetime import timedelta
 import uuid
 from typing import List
 import logging
-import aio_pika
 from dotenv import load_dotenv
-import json
+from backend.services.api.celery.celery_app import process_image_batch
 load_dotenv()
 logger = logging.getLogger(__name__)
 
@@ -182,32 +181,17 @@ async def call_face_embedding_service(paths, space_id, email,rabbitmq_client):
     }
 
 BATCH_SIZE= 20
-async def push_job(paths : list[str], space_id : str,rabbitmq_connection, email: str):
-    job_ids= []
+BATCH_SIZE = 20
 
-    batches = [paths[i : i + BATCH_SIZE] for i in range(0, len(paths), BATCH_SIZE)]
+def push_job(paths: list[str], space_id: str, email: str):
+    job_ids = []
+    batches = [paths[i:i + BATCH_SIZE] for i in range(0, len(paths), BATCH_SIZE)]
 
-    async with rabbitmq_connection.channel() as channel:
-        for batch in batches:
-            job_id = str(uuid.uuid4())
-            job_data = {
-        "job_id": job_id,
-        "payload": {
-            "storage_paths": batch,
-            "space_id": space_id,
-            "notification_email" : email
-            }
-            }
-            await channel.default_exchange.publish(
-            aio_pika.Message(
-                body=json.dumps(job_data).encode(),
-                delivery_mode=aio_pika.DeliveryMode.PERSISTENT  
-            ),
-            routing_key="image_queue"
-        )
-            job_ids.append(job_id)
+    for batch in batches:
+        result = process_image_batch.delay(batch, space_id, email)
+        job_ids.append(result.id)   # Celery gives you the job id, you don't need uuid.uuid4() yourself
+
     return job_ids
-
 
     
 

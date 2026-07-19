@@ -15,11 +15,8 @@ import os
 from dotenv import load_dotenv
 from backend.services.api.src.utils.db import get_db
 import httpx
-import time
-from backend.services.api.src.core.rabbitmq.sender import create_rabbitmq_connection, declare_queues
 
 from fastapi.middleware.cors import CORSMiddleware
-import aio_pika
 load_dotenv()
 
 
@@ -60,18 +57,9 @@ async def lifespan(app : FastAPI):
         app.state.qdrant_client = qdrant_client
         
         app.state.db = get_db()
-        # connection = RabbitMQConnection()
-        # publisher = RabbitMQPublisher(connection)
-        # app.state.rabbitmq = publisher
-        rabbitmq_connection = await create_rabbitmq_connection()
-        async with rabbitmq_connection.channel() as ch:
-            await declare_queues(ch)
-        app.state.rabbitmq = rabbitmq_connection
         app.state.storage_bucket = storage.bucket()
         app.state.http_client = httpx.AsyncClient()
-        rabbitmq = await aio_pika.connect_robust(os.getenv("RABBIT_URI"))
-        app.state.rabbitmq = rabbitmq
-        # app.state.redis_conn = Redis(url=os.getenv("UPSTASH_REDIS_URL"), token=os.getenv("UPSTASH_REDIS_TOKEN"))
+        
         
         try:
             qdrant_client.create_payload_index(
@@ -83,10 +71,9 @@ async def lifespan(app : FastAPI):
             pass
         
     except Exception as e:
-        logger.error(f"Failed to load AI models:{str(e)}")
+        logger.error(f"Failed to load start  server:{str(e)}")
         raise
     yield
-    await app.state.rabbitmq.close()
     logger.info("Shutting down: Releasing resources...")
     
 origins = [
@@ -103,7 +90,7 @@ app.add_middleware(CORSMiddleware,
     allow_headers=["*"],)
 
 
-@app.route("/health", methods=["GET", "HEAD"], status_code=200)
+@app.route("/health", methods=["GET", "HEAD"])
 def healthy():
     return {"status": "ok", "message": "Server is healthy and running."}
 

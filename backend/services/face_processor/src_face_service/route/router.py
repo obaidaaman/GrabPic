@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Request, status, BackgroundTasks, Body
 from ..controller.face_auth import process_embedding
-from src_face_service.controller.controller import run_bulk_ai_processing
+from backend.services.face_processor.src_face_service.controller.controller import run_bulk_ai_processing
 from typing import List
 from pydantic import BaseModel
 class FaceUploadRequest(BaseModel):

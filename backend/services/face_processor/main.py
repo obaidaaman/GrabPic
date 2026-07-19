@@ -4,10 +4,10 @@ from contextlib import asynccontextmanager
 from insightface.app import FaceAnalysis
 import logging
 import uvicorn
-from src_face_service.route.router import face_router
+from backend.services.face_processor.src_face_service.route.router import face_router
 from qdrant_client import QdrantClient
 from firebase_admin import  storage, credentials
-from src_face_service.db.db import get_db
+from backend.services.face_processor.src_face_service.db.db import get_db
 import os
 import firebase_admin
 load_dotenv()

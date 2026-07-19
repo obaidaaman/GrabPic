@@ -1,0 +1,30 @@
+from celery import Celery
+import os, httpx
+
+celery_app = Celery(
+    'grabpic',
+    broker='redis://localhost:6379/0',
+    backend='redis://localhost:6379/1',   
+)
+
+celery_app.conf.update(
+    task_acks_late=True,         
+    worker_prefetch_multiplier=1, 
+    task_time_limit=300,          
+)
+
+
+@celery_app.task(
+    bind=True,
+    autoretry_for=(Exception,),   # if it fails, retry automatically
+    retry_backoff=True,           # wait a bit longer each retry (10s, 20s, 40s...) instead of hammering immediately
+    max_retries=3,
+)
+def process_image_batch(self, storage_paths, space_id, email):
+    response = httpx.post(
+        os.getenv("MODEL_MICRO_SERVICE_URL_FACE"),
+        json={"storage_paths": storage_paths, "space_id": space_id},
+        timeout=httpx.Timeout(120.0, connect=10.0),
+    )
+    response.raise_for_status()  # if it's not a 200, this throws — and autoretry catches it and retries
+    return {"status": "done", "space_id": space_id}

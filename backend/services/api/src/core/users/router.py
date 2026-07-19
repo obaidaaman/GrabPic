@@ -1,8 +1,8 @@
 from fastapi import APIRouter, Depends, status, Request
-from src.core.users import controller
-from src.core.auth import controller as ct
-from src.models.models import CreateSpaceModel
-from src.core.users.dtos import SpaceResponseSchema, ImagesResponseSchema
+from backend.services.api.src.core.users import controller
+from backend.services.api.src.core.auth import controller as ct
+from backend.services.api.src.models.models import CreateSpaceModel
+from backend.services.api.src.core.users.dtos import SpaceResponseSchema, ImagesResponseSchema
 from typing import List
 # adding a route inside a fastapi routes
 

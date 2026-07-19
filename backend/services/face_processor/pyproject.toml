@@ -15,7 +15,7 @@ dependencies = [
     "python-dotenv==1.2.1",
     "python-multipart>=0.0.22",
     "qdrant-client>=1.17.0",
-    "redis==7.2.1",
+    "redis==5.2.1",
     "retina-face>=0.0.17",
     "rq==2.7.0",
     "tf-keras>=2.20.1",
