@@ -1,19 +1,18 @@
 from fastapi import  APIRouter,status, Request, Depends
 from typing import List
 from .controller import  get_signed_urls,call_face_embedding_service
-from backend.services.api.src.models.models import UploadRequestModel, FaceEmbeddingRequestModel
-from backend.services.api.src.core.users.controller import verify_space_acess
-from backend.services.api.src.core.auth.controller import is_authenticated
+from src.models.models import UploadRequestModel, FaceEmbeddingRequestModel
+from src.core.users.controller import verify_space_acess
+from src.core.auth.controller import is_authenticated
+from src.utils.db import get_pg_db
 
 file_router = APIRouter(prefix="/files", tags=["Files"])
 
 @file_router.post("/url", status_code=status.HTTP_200_OK)
-async def get_presigned_url(request: Request, data : UploadRequestModel, current_user = Depends(is_authenticated)):
+async def get_presigned_url(request: Request, data: UploadRequestModel, current_user=Depends(is_authenticated), db=Depends(get_pg_db)):
     bucket = request.app.state.storage_bucket
-
-    db = request.app.state.db
-    verify_space_acess(data.space_id,current_user.id,db)
-    return  await get_signed_urls(data.fileName, data.space_id, bucket)
+    verify_space_acess(data.space_id, current_user.id, db)
+    return await get_signed_urls(data.fileName, data.space_id, bucket)
     
 
     
@@ -26,8 +25,8 @@ async def upload_files(requests: Request, data: FaceEmbeddingRequestModel, curre
     result = await call_face_embedding_service(
         data.storagePaths,
         data.space_id,
-        data.email,
-        requests.app.state.rabbitmq,)
+        data.email
+    )
    
 
     return result

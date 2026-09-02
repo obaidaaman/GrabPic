@@ -2,12 +2,13 @@ from datetime import datetime, timezone
 import os
 import uuid
 import cv2
-from google.cloud import firestore
 import numpy as np
 from qdrant_client.models import  PointStruct, VectorParams, Distance, Filter, FieldCondition, MatchValue, PayloadSchemaType
 import logging
 from fastapi.concurrency import run_in_threadpool
 from dotenv import load_dotenv
+from src_face_service.db.pg_models import Image, User, Appearance
+
 load_dotenv()
 logger = logging.getLogger(__name__)
 
@@ -63,67 +64,77 @@ async def upload_photos(face_app, contents : bytes, client, db , fileName:str, s
     if not faces:
          return {"filename": fileName, "status" : "No faces detected"}
     
-    image_id = str(uuid.uuid4())
-    bucket_name = os.getenv("STORAGE_BUCKET_NAME")
-    public_url = f"https://storage.googleapis.com/{bucket_name}/{storage_path}"
-    
-    # This is created to map to which space does the image belongs, along with its url.
-    image_ref = db.collection("images").document(image_id)
-    image_ref.set({
-        "filename": fileName,
-        "space_id": space_id,
-        "url" : public_url,
-        "storage_path": storage_path,
-        "uploaded_by": uploaded_by,
-        "created_at": firestore.SERVER_TIMESTAMP
-    })
-    detected_faces_summary = []
-                                  
-    
-    
-    
-    for i,face in enumerate(faces):
+    try:
+        image_id = str(uuid.uuid4())
+        bucket_name = os.getenv("STORAGE_BUCKET_NAME")
+        public_url = f"https://storage.googleapis.com/{bucket_name}/{storage_path}"
+        
+        # Save image to PostgreSQL
+        new_image = Image(
+            id=image_id,
+            filename=fileName,
+            space_id=space_id,
+            url=public_url,
+            storage_path=storage_path,
+            uploaded_by=uploaded_by
+        )
+        db.add(new_image)
+        
+        detected_faces_summary = []
+                                      
+        for i, face in enumerate(faces):
             new_emb = face.normed_embedding.tolist()
             search_results = client.query_points(
-            collection_name="faces_collection",
-            query=new_emb,
-            query_filter=Filter(
-                must=[FieldCondition(key="space_id", match=MatchValue(value=space_id))]
-            ),
-            limit=1,
-            score_threshold=0.65  
-        )
+                collection_name="faces_collection",
+                query=new_emb,
+                query_filter=Filter(
+                    must=[FieldCondition(key="space_id", match=MatchValue(value=space_id))]
+                ),
+                limit=1,
+                score_threshold=0.65  
+            )
             status = "existing"
+            
             if search_results.points:
-                 print("Quadrant results:", search_results)
-                 face_id = search_results.points[0].id
-                 
+                print("Quadrant results:", search_results)
+                face_id = search_results.points[0].id
             else:
-                 face_id = str(uuid.uuid4())
-                 status = "new"
-                 client.upsert(collection_name="faces_collection",wait=True,points=[
-                 PointStruct(id=face_id,vector=new_emb,payload={"space_id": space_id })])
-                 db.collection("users").document(face_id).set({
-                 "face_id": face_id,
-                "first_seen": datetime.now(timezone.utc),
-                "space_id": space_id
-            })
+                face_id = str(uuid.uuid4())
+                status = "new"
+                client.upsert(
+                    collection_name="faces_collection",
+                    wait=True,
+                    points=[
+                        PointStruct(id=face_id, vector=new_emb, payload={"space_id": space_id})
+                    ]
+                )
+                
+                # Save new user (face) to PostgreSQL
+                new_face_user = User(
+                    id=face_id,
+                    auth_type="face_biometric"
+                )
+                db.add(new_face_user)
+                
+            # Save appearance to PostgreSQL
+            new_appearance = Appearance(
+                face_id=face_id,
+                image_id=image_id,
+                space_id=space_id
+            )
+            db.add(new_appearance)
             
-           
-            # That image ID is mapped to that face ID in the appearances collection, along with the timestamp of when it was detected.
-           # Linking face_id to image_id
-            db.collection("appearances").add({
-            "face_id": face_id,
+            detected_faces_summary.append({"face_id": face_id, "status": status})
+            
+        db.commit()
+        
+        return {
             "image_id": image_id,
-            "space_id": space_id,
-            "detected_at": datetime.now(timezone.utc)
-                })
-            detected_faces_summary.append({"face_id": face_id, "status": status})   
-    return {
-                 "image_id": image_id,
-                "matches_found": len(detected_faces_summary),
-                "details": detected_faces_summary
-            }
-            
-           
-            
+            "matches_found": len(detected_faces_summary),
+            "details": detected_faces_summary
+        }
+        
+    except Exception as e:
+        db.rollback()
+        logger.error(f"Error in upload_photos: {str(e)}")
+        raise e

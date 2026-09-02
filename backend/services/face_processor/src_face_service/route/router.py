@@ -1,6 +1,7 @@
-from fastapi import APIRouter, Request, status, BackgroundTasks, Body
+from fastapi import APIRouter, Request, status, BackgroundTasks, Body, Depends
 from ..controller.face_auth import process_embedding
-from backend.services.face_processor.src_face_service.controller.controller import run_bulk_ai_processing
+from src_face_service.controller.controller import run_bulk_ai_processing
+from src_face_service.db.db import get_pg_db
 from typing import List
 from pydantic import BaseModel
 class FaceUploadRequest(BaseModel):
@@ -16,7 +17,7 @@ def process_embedding_route(request: Request,content: bytes = Body(...)):
 
 
 @face_router.post("/upload", status_code=status.HTTP_201_CREATED)
-async def upload_files(requests: Request,  face_upload_request: FaceUploadRequest):
+async def upload_files(requests: Request,  face_upload_request: FaceUploadRequest, db=Depends(get_pg_db)):
 
     
 
@@ -25,7 +26,7 @@ async def upload_files(requests: Request,  face_upload_request: FaceUploadReques
         space_id=face_upload_request.space_id,  
         face_app=requests.app.state.face_app,
         qdrant=requests.app.state.qdrant_client,
-        db=requests.app.state.db,
+        db=db,
         bucket=requests.app.state.storage_bucket
     )
    
