@@ -20,10 +20,11 @@ celery_app.conf.update(
     retry_backoff=True,           # wait a bit longer each retry (10s, 20s, 40s...) instead of hammering immediately
     max_retries=3,
 )
-def process_image_batch(self, storage_paths, space_id, email):
+def process_image_batch(self, storage_paths, space_id, user_id):
+    face_processor_url = os.getenv("MODEL_MICRO_SERVICE_URL", "http://127.0.0.1:8001/face/embedding").replace("/embedding", "/upload")
     response = httpx.post(
-        os.getenv("MODEL_MICRO_SERVICE_URL_FACE"),
-        json={"storage_paths": storage_paths, "space_id": space_id},
+        face_processor_url,
+        json={"storage_paths": storage_paths, "space_id": space_id, "user_id": user_id},
         timeout=httpx.Timeout(120.0, connect=10.0),
     )
     response.raise_for_status()  # if it's not a 200, this throws — and autoretry catches it and retries

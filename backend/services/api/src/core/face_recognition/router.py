@@ -10,9 +10,9 @@ file_router = APIRouter(prefix="/files", tags=["Files"])
 
 @file_router.post("/url", status_code=status.HTTP_200_OK)
 async def get_presigned_url(request: Request, data: UploadRequestModel, current_user=Depends(is_authenticated), db=Depends(get_pg_db)):
-    bucket = request.app.state.storage_bucket
+    s3_client = request.app.state.s3_client
     verify_space_acess(data.space_id, current_user.id, db)
-    return await get_signed_urls(data.fileName, data.space_id, bucket)
+    return await get_signed_urls(data.fileName, data.space_id, s3_client)
     
 
     
@@ -25,11 +25,13 @@ async def upload_files(requests: Request, data: FaceEmbeddingRequestModel, curre
     result = await call_face_embedding_service(
         data.storagePaths,
         data.space_id,
-        data.email
+        str(current_user.id)
     )
    
 
     return result
+
+from .controller import get_signed_urls, call_face_embedding_service, get_job_status
 
 @file_router.get("/status", status_code=status.HTTP_200_OK)
 async def job_status(request: Request, job_id : str, current_user = Depends(is_authenticated)):
@@ -39,8 +41,8 @@ async def job_status(request: Request, job_id : str, current_user = Depends(is_a
     job_id : id of the job being performed
     request : Request parameter to authenticate user 
     """
-    status = await request.app.state.redis_conn.get(f"job_status:{job_id}")
+    status_str = await get_job_status(job_id)
     return {
         "job_id" : job_id,
-        "status" : status or "not found"
+        "status" : status_str
     }   

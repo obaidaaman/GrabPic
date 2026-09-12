@@ -1,5 +1,6 @@
 # pyrefly: ignore [missing-import]
 from src.core.auth.dtos import AuthResponseModel
+# pyrefly: ignore [missing-import]
 from datetime import datetime, timezone, timedelta
 from fastapi import HTTPException, status, Request, Depends
 from src.utils.db import get_pg_db
@@ -202,25 +203,25 @@ async def face_auth_portal(contents: bytes, db : SessionLocal, client, httpx_cli
 
         except httpx.ReadTimeout:
             logger.error("ML service timeout")
-            return {"status": "error", "message": "Face processing timeout"}
+            raise HTTPException(status_code=504, detail="Face processing timeout")
 
         except httpx.HTTPStatusError as e:
             logger.error(f"ML service HTTP error: {e.response.text}")
-            return {"status": "error", "message": "ML service failed"}
+            raise HTTPException(status_code=502, detail="ML service failed")
 
         except Exception as e:
             logger.exception("Unexpected error during ML call")
-            return {"status": "error", "message": "Internal ML error"}
+            raise HTTPException(status_code=500, detail="Internal ML error")
 
 
         try:
             data = response.json()
         except Exception:
             logger.error("Invalid JSON from ML service")
-            return {"status": "error", "message": "Invalid ML response"}
+            raise HTTPException(status_code=502, detail="Invalid ML response")
 
         if not data.get("embedding"):
-            return {"status": "No faces detected"}
+            raise HTTPException(status_code=400, detail="No faces detected")
 
         new_emb = data["embedding"]
 
@@ -233,7 +234,7 @@ async def face_auth_portal(contents: bytes, db : SessionLocal, client, httpx_cli
                 )
         except Exception:
             logger.exception("Qdrant collection error")
-            return {"status": "error", "message": "Vector DB error"}
+            raise HTTPException(status_code=500, detail="Vector DB error")
 
        
         try:
@@ -245,7 +246,7 @@ async def face_auth_portal(contents: bytes, db : SessionLocal, client, httpx_cli
             )
         except Exception:
             logger.exception("Qdrant search failed")
-            return {"status": "error", "message": "Search failed"}
+            raise HTTPException(status_code=500, detail="Search failed")
 
     
         user_id = None
@@ -257,25 +258,26 @@ async def face_auth_portal(contents: bytes, db : SessionLocal, client, httpx_cli
                 user_id = search_results.points[0].id
                 logger.info(f"Face matched — existing user: {user_id}")
 
-                user = db.query(User).filter(User.id == user_id).first()
-                if user:
-                    isOrganiser = user.is_organiser
+                user_doc = db.query(User).filter(User.id == user_id).first()
+
+                if user_doc:
+                    isOrganiser = user_doc.is_organiser
 
             except Exception:
-                logger.exception("User lookup failed")
-                return {"status": "error", "message": "User fetch failed"}
+                logger.exception("Database read error")
+                raise HTTPException(status_code=500, detail="User fetch failed")
 
         else:
             try:
                 is_new_user = True
                 user_id = str(uuid.uuid4())
                 userModel = User(
-                    id=user_id,            # correct field name
+                    id=user_id,          
                     auth_type="face_biometric",
                 )
                 db.add(userModel)
                 db.commit()
-                db.refresh(userModel)  # get DB-generated values back
+                db.refresh(userModel)  
             
                 client.upsert(
                     collection_name="faces_collection",
@@ -300,15 +302,15 @@ async def face_auth_portal(contents: bytes, db : SessionLocal, client, httpx_cli
                 logger.info(f"New user created: {user_id}")
 
             except Exception:
-                db.rollback()  # session ko clean karo failure pe
+                db.rollback()  #
                 logger.exception("User creation failed")
-                return {"status": "error", "message": "User creation failed"}
+                raise HTTPException(status_code=500, detail="User creation failed")
 
         try:
-            tokens = _issue_tokens(user_id, isOrganiser, db)  # access + refresh dono
+            tokens = _issue_tokens(user_id, isOrganiser, db) 
         except Exception:
             logger.exception("Token generation failed")
-            return {"status": "error", "message": "Auth token failed"}
+            raise HTTPException(status_code=500, detail="Auth token failed")
 
         return AuthResponseModel(
             id=user_id,
@@ -318,50 +320,54 @@ async def face_auth_portal(contents: bytes, db : SessionLocal, client, httpx_cli
             is_new_user=is_new_user
         )
 
+    except HTTPException:
+        raise
     except Exception:
      
         logger.exception("Unhandled error in face_auth_portal")
-        return {"status": "error", "message": "Unexpected server error"}
+        raise HTTPException(status_code=500, detail="Unexpected server error")
     
-def is_authenticated(request: Request, db=Depends(get_pg_db)) -> AuthResponseModel:
-
+def is_authenticated(request: Request, db: SessionLocal = Depends(get_pg_db)) -> AuthResponseModel:
+    
     auth_header = request.headers.get("authorization")
     if not auth_header:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Missing Authorization header.",
         )
-
+ 
+   
     parts = auth_header.split(" ")
     if len(parts) != 2 or parts[0].lower() != "bearer":
+        
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Authorization header must be in the format: Bearer <token>",
         )
-
+ 
     raw_token = parts[1]
-    data = _decode_token(raw_token)
-
+    data = _decode_token(raw_token)   
+ 
     user_id = data.get("_id")
     if not user_id:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Token payload is missing user ID.",
         )
-
-    user = db.query(User).filter(User.id == user_id).first()
-
-    if not user:
+ 
+    user_doc = db.query(User).filter(User.id == user_id).first()
+ 
+    if not user_doc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="User not found.",
         )
-
+ 
     return AuthResponseModel(
-        id=str(user.id),
-        username=user.username or "",
-        email=user.email or "",
-        is_profile_complete=bool(user.username and user.email),
+        id=str(user_doc.id),
+        username=user_doc.username or "",
+        email=user_doc.email or "",
+        is_profile_complete=bool(user_doc.username and user_doc.email),
         message="Authenticated",
-        is_new_user=not bool(user.username),
+        is_new_user=not bool(user_doc.username),
     )

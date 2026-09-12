@@ -131,7 +131,8 @@ def join_space(space_model: CreateSpaceModel, db, user_id: str):
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Internal Server Error")
 
 
-def get_images(user_id, db, space_id, bucket):
+import os
+def get_images(user_id, db, space_id, s3_client):
     try:
         # Get image IDs from appearances where this face was detected in this space
         appearances = (
@@ -156,11 +157,13 @@ def get_images(user_id, db, space_id, bucket):
 
             try:
                 
-                blob = bucket.blob(path)
-                view_url = blob.generate_signed_url(
-                    version="v4",
-                    expiration=timedelta(hours=2),
-                    method="GET"
+                view_url = s3_client.generate_presigned_url(
+                    'get_object',
+                    Params={
+                        'Bucket': os.getenv("S3_BUCKET_NAME"),
+                        'Key': path
+                    },
+                    ExpiresIn=7200
                 )
 
                 image_urls.append(ImagesResponseSchema(

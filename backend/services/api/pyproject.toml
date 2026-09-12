@@ -12,7 +12,7 @@ dependencies = [
     "pydantic==2.10.4",
     "pyjwt>=2.11.0",
     "python-dotenv==1.2.1",
-    "sqlalchemy==2.0.19",
+    "sqlalchemy>=2.0.36",
     "uvicorn==0.34.0",
     "python-multipart>=0.0.22",
     "qdrant-client>=1.17.0",
@@ -28,6 +28,7 @@ dependencies = [
     "redis==5.2.1",
     "psycopg2>=2.9.12",
     "pydantic-settings>=2.15.0",
+    "boto3>=1.43.89",
 ]
 
 [dependency-groups]

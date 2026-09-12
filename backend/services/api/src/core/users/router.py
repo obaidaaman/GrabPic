@@ -26,4 +26,4 @@ def join_space(space_model: CreateSpaceModel, current_user=Depends(ct.is_authent
 
 @user_router.get("/images", status_code=status.HTTP_200_OK, response_model=List[ImagesResponseSchema])
 def get_images(space_id: str, request: Request, current_user=Depends(ct.is_authenticated), db=Depends(get_pg_db)):
-    return controller.get_images(current_user.id, db, space_id, request.app.state.storage_bucket)
+    return controller.get_images(current_user.id, db, space_id, request.app.state.s3_client)
