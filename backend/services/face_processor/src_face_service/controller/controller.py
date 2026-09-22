@@ -12,7 +12,8 @@ from src_face_service.db.pg_models import Image, User, Appearance
 load_dotenv()
 logger = logging.getLogger(__name__)
 
-async def run_bulk_ai_processing(paths, space_id, face_app, qdrant, db, bucket, uploaded_by: str = None):
+import os
+async def run_bulk_ai_processing(paths, space_id, face_app, qdrant, db, s3_client, uploaded_by: str = None):
     """
     Worker function that processes images one by one in the background.
     """
@@ -25,9 +26,9 @@ async def run_bulk_ai_processing(paths, space_id, face_app, qdrant, db, bucket, 
       
     for path in paths:
         try:
-            
-            blob = bucket.blob(path)
-            content_bytes = blob.download_as_bytes()
+            bucket_name = os.getenv("S3_BUCKET_NAME")
+            response = s3_client.get_object(Bucket=bucket_name, Key=path)
+            content_bytes = response['Body'].read()
 
             
             await upload_photos(
@@ -66,8 +67,8 @@ async def upload_photos(face_app, contents : bytes, client, db , fileName:str, s
     
     try:
         image_id = str(uuid.uuid4())
-        bucket_name = os.getenv("STORAGE_BUCKET_NAME")
-        public_url = f"https://storage.googleapis.com/{bucket_name}/{storage_path}"
+        bucket_name = os.getenv("S3_BUCKET_NAME")
+        public_url = f"s3://{bucket_name}/{storage_path}"
         
         # Save image to PostgreSQL
         new_image = Image(

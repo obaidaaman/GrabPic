@@ -7,6 +7,7 @@ from pydantic import BaseModel
 class FaceUploadRequest(BaseModel):
     storage_paths: List[str]
     space_id: str
+    user_id: str
 face_router = APIRouter(prefix="/face", tags=["face"])
 
 @face_router.post("/embedding", status_code=status.HTTP_201_CREATED)
@@ -27,7 +28,8 @@ async def upload_files(requests: Request,  face_upload_request: FaceUploadReques
         face_app=requests.app.state.face_app,
         qdrant=requests.app.state.qdrant_client,
         db=db,
-        bucket=requests.app.state.storage_bucket
+        s3_client=requests.app.state.s3_client,
+        uploaded_by=face_upload_request.user_id
     )
    
 

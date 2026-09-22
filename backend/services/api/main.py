@@ -15,7 +15,7 @@ import os
 from dotenv import load_dotenv
 from src.utils.db import get_db
 import httpx
-import psycopg2
+from sqlalchemy import text
 from src.models.pg_models import Base
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -32,21 +32,14 @@ async def lifespan(app : FastAPI):
     logger.info("Starting up the server")
     try:
         
-        conn = psycopg2.connect(
-            host=os.getenv("PGHOST"),
-            port=os.getenv("PGPORT"),
-            user=os.getenv("PGUSER"),
-            password=os.getenv("PGPASSWORD"),
-            dbname=os.getenv("PGDATABASE")
-        )
-        print("Connected to PostgreSQL database")
-        
-        app.state.cursor = conn.cursor()
-        app.state.conn = conn
-
-      
         from src.utils.db import engine
         from src.models.pg_models import Base
+
+        # Verify Postgres connection via SQLAlchemy
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+        logger.info("Connected to PostgreSQL database via SQLAlchemy")
+
         try:
             Base.metadata.create_all(bind=engine, checkfirst=True)
             
@@ -57,24 +50,7 @@ async def lifespan(app : FastAPI):
         except Exception as e:
             logger.error(f"Failed to initialize PostgreSQL tables via SQLAlchemy: {e}")
        
-    #     cred_dict= {
-    #        "type": os.getenv("FirebaseType"),
-    #        "project_id": os.getenv("project_id"),
-    #        "private_key_id": os.getenv("private_key_id"),
-    #        "private_key": os.getenv("private_key"),
-    #        "client_email": os.getenv("client_email"),
-    #        "client_id": os.getenv("client_id"),
-    #        "auth_uri": os.getenv("auth_uri"),
-    #        "token_uri": os.getenv("token_uri"),
-    #        "auth_provider_x509_cert_url": os.getenv("auth_provider_x509_cert_url"),
-    #        "client_x509_cert_url": os.getenv("client_x509_cert_url"),
-    #        "universe_domain": os.getenv("universe_domain")
-    #    }
-    #     cred_dict["private_key"] = cred_dict["private_key"].replace("\\n", "\n")
-    #     cred = credentials.Certificate(cred_dict)
-    #     firebase_admin.initialize_app(cred, {
-    #     'storageBucket': os.getenv("STORAGE_BUCKET_NAME") 
-    # })
+ 
         qdrant_client = QdrantClient(url=os.getenv("QDRANT_HOST"), api_key=os.getenv("QDRANT_API_KEY"))
         if not qdrant_client.collection_exists("faces_collection"):
             qdrant_client.create_collection(

@@ -6,9 +6,9 @@ import logging
 import uvicorn
 from src_face_service.route.router import face_router
 from qdrant_client import QdrantClient
-from firebase_admin import storage, credentials
+import boto3
+from botocore.client import Config
 import os
-import firebase_admin
 load_dotenv()
 logging.basicConfig(
     level=logging.INFO,
@@ -37,11 +37,15 @@ async def lifespan(app: FastAPI):
     #    }
     #     cred_dict["private_key"] = cred_dict["private_key"].replace("\\n", "\n")
     #     cred = credentials.Certificate(cred_dict)
-    #     firebase_admin.initialize_app(cred, {
-    #     'storageBucket': os.getenv("STORAGE_BUCKET_NAME") 
-    # })        
-
-        # app.state.storage_bucket = storage.bucket()
+        # Initialize Supabase S3 client via boto3
+        app.state.s3_client = boto3.client(
+            's3',
+            endpoint_url=os.getenv("S3_ENDPOINT_URL"),
+            aws_access_key_id=os.getenv("S3_ACCESS_KEY_ID"),
+            aws_secret_access_key=os.getenv("S3_SECRET_ACCESS_KEY"),
+            region_name=os.getenv("S3_REGION", "us-east-1"),
+            config=Config(signature_version='s3v4')
+        )
 
         app.state.face_app = face_app
         app.state.qdrant_client = QdrantClient(url=os.getenv("QDRANT_HOST"), api_key=os.getenv("QDRANT_API_KEY"))
