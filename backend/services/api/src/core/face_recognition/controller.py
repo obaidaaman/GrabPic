@@ -66,7 +66,7 @@ async def call_face_embedding_service(paths, space_id, user_id):
          "job_id": job_ids
     }
 
-BATCH_SIZE= 20
+
 BATCH_SIZE = 20
 
 def push_job(paths: list[str], space_id: str, user_id: str):

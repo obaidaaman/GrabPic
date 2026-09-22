@@ -6,13 +6,11 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-PGHOST = os.getenv("PGHOST", "localhost")
-PGUSER = os.getenv("PGUSER", "postgres")
-PGPASSWORD = os.getenv("PGPASSWORD", "postgres")
-PGPORT = os.getenv("PGPORT", "5432")
+# Use the single DB_CONNECTION string (Supabase Pooler with sslmode=require) just like the API
+DATABASE_URL = os.getenv("DB_CONNECTION")
 
-# Construct standard PostgreSQL connection string
-DATABASE_URL = f"postgresql://{PGUSER}:{PGPASSWORD}@{PGHOST}:{PGPORT}/postgres"
+if not DATABASE_URL:
+    raise ValueError("DB_CONNECTION is not set in the environment")
 
 engine = create_engine(DATABASE_URL)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)

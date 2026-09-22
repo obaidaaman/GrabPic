@@ -16,9 +16,9 @@ from dotenv import load_dotenv
 from src.utils.db import get_db
 import httpx
 from sqlalchemy import text
+from fastapi.middleware.cors import CORSMiddleware  
+from src.utils.db import engine
 from src.models.pg_models import Base
-from fastapi.middleware.cors import CORSMiddleware
-
 load_dotenv()
 
 
@@ -31,11 +31,9 @@ logger = logging.getLogger(__name__)
 async def lifespan(app : FastAPI):
     logger.info("Starting up the server")
     try:
-        
-        from src.utils.db import engine
-        from src.models.pg_models import Base
+  
 
-        # Verify Postgres connection via SQLAlchemy
+        
         with engine.connect() as conn:
             conn.execute(text("SELECT 1"))
         logger.info("Connected to PostgreSQL database via SQLAlchemy")
@@ -58,7 +56,7 @@ async def lifespan(app : FastAPI):
          , vectors_config=VectorParams(size=512,distance= Distance.COSINE))
         app.state.qdrant_client = qdrant_client
         
-        # Initialize Supabase S3 client via boto3
+       
         app.state.s3_client = boto3.client(
             's3',
             endpoint_url=os.getenv("S3_ENDPOINT_URL"),

@@ -37,7 +37,7 @@ def create_space(create_space_model: CreateSpaceModel, user_id, db):
         db.add(space)
         db.flush()  # get space.id before creating membership
 
-        # Check if already a member
+        
         existing = db.query(Membership).filter(
             Membership.user_id == user_id,
             Membership.space_id == space.id

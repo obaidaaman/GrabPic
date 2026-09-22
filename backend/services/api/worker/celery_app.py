@@ -1,10 +1,18 @@
 from celery import Celery
 import os, httpx
+from dotenv import load_dotenv
+load_dotenv()
+redis_url = os.getenv('REDIS_URL', 'redis://localhost:6379/0')
+
+
+if redis_url.startswith('rediss://') and 'ssl_cert_reqs' not in redis_url:
+    joiner = '&' if '?' in redis_url else '?'
+    redis_url += f"{joiner}ssl_cert_reqs=CERT_NONE"
 
 celery_app = Celery(
     'grabpic',
-    broker='redis://localhost:6379/0',
-    backend='redis://localhost:6379/1',   
+    broker=redis_url,
+    backend=redis_url,   
 )
 
 celery_app.conf.update(

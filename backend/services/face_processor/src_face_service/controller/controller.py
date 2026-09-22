@@ -99,6 +99,17 @@ async def upload_photos(face_app, contents : bytes, client, db , fileName:str, s
             if search_results.points:
                 print("Quadrant results:", search_results)
                 face_id = search_results.points[0].id
+                
+            
+                existing_user = db.query(User).filter(User.id == str(face_id)).first()
+                if not existing_user:
+                    logger.warning(f"Face {face_id} found in Qdrant but missing in Postgres. Recreating user.")
+                    new_face_user = User(
+                        id=str(face_id),
+                        auth_type="face_biometric"
+                    )
+                    db.add(new_face_user)
+                    
             else:
                 face_id = str(uuid.uuid4())
                 status = "new"

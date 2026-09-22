@@ -15,7 +15,7 @@ engine = create_engine(
     pool_pre_ping=True,   # detect and recycle stale connections
     pool_size=5,
     max_overflow=10,
-    echo=True,
+    echo=False,
 )
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
